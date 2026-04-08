@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slack TOTP</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="header">
+        <h1>Slack TOTP</h1>
+        <p class="sub">Private on this device · one Slack account</p>
+      </header>
+
+      <section id="panel-lockout" class="panel panel--warn hidden" aria-live="polite">
+        <p class="warn">
+          Too many attempts. Try again in <span id="lockout-remaining">0</span>s.
+        </p>
+      </section>
+
+      <section id="panel-locked" class="panel">
+        <h2 class="panel-title">Unlock</h2>
+        <p class="hint">
+          Enter the <strong>password for this extension</strong> — the one you chose when you set it up. It
+          unlocks your saved Slack code on this device.
+        </p>
+        <label class="label" for="unlock-password">Extension password</label>
+        <input
+          id="unlock-password"
+          type="password"
+          class="input"
+          autocomplete="current-password"
+          spellcheck="false"
+        />
+        <button id="btn-unlock" type="button" class="btn primary">Unlock</button>
+        <p id="unlock-error" class="msg msg--error hidden" role="alert"></p>
+      </section>
+
+      <section id="panel-setup" class="panel hidden">
+        <h2 class="panel-title">Set up Slack 2FA</h2>
+
+        <div id="setup-step-1">
+          <div class="step">
+            <span class="step-badge">1</span>
+            <div class="step-body">
+              <span class="step-label">Create your extension password</span>
+              <p class="step-hint step-hint--lead">
+                You’ll enter this <strong>each time you open</strong> Slack TOTP from the Chrome toolbar. It
+                encrypts your Slack secret on this device — we never see it.
+              </p>
+              <label class="label sr-only" for="setup-password">Extension password</label>
+              <input
+                id="setup-password"
+                type="password"
+                class="input"
+                autocomplete="new-password"
+                spellcheck="false"
+                placeholder="Choose a password"
+              />
+            </div>
+          </div>
+          <button id="btn-setup-continue" type="button" class="btn primary">Continue</button>
+        </div>
+
+        <div id="setup-step-2" class="hidden">
+          <div class="step">
+            <span class="step-badge">2</span>
+            <div class="step-body">
+              <span class="step-label">Add your Slack key (pick one method)</span>
+              <p class="step-hint step-hint--lead">
+                Next we’ll store your Slack secret using the extension password from step 1. You only need
+                <strong>one</strong> of the options below — <strong>not</strong> both: either a
+                <strong>screenshot of the QR code</strong>, <strong>or</strong> the text secret from Slack’s
+                <strong>“Can’t scan this barcode?”</strong> link (wording may vary slightly in Slack).
+              </p>
+
+            <div class="choice-block">
+              <p class="choice-title">Option A — Screenshot of the QR</p>
+              <p class="choice-hint">
+                Open Slack’s two-factor setup so the square QR is on screen. Take a screenshot that clearly
+                includes the QR (e.g. region capture on Mac: ⌘⇧4, or Snipping Tool on Windows). Then choose
+                the image file here. PNG, JPEG, or WebP · max 2 MB.
+              </p>
+              <input
+                type="file"
+                id="input-qr-file"
+                class="sr-only"
+                accept="image/png,image/jpeg,image/jpg,image/webp"
+              />
+              <button type="button" id="btn-pick-file" class="btn secondary btn--choice">
+                Choose image…
+              </button>
+            </div>
+
+            <p class="or-line" role="presentation"><span>or</span></p>
+
+            <div class="choice-block">
+              <p class="choice-title">Option B — Secret key from Slack</p>
+              <p class="choice-hint">
+                On the same Slack 2FA screen, click <strong>Can’t scan this barcode?</strong> (or similar).
+                Copy the <strong>secret key</strong> and paste it below. You can also paste a full
+                <code>otpauth://</code> setup link if Slack shows one.
+              </p>
+              <label class="label" for="secret-input">Secret or setup link</label>
+              <textarea
+                id="secret-input"
+                class="input textarea"
+                rows="3"
+                spellcheck="false"
+                placeholder="Paste the key from Slack"
+              ></textarea>
+              <button id="btn-save-secret" type="button" class="btn secondary">Save secret</button>
+            </div>
+          </div>
+          <div class="setup-step-nav">
+            <button id="btn-setup-back" type="button" class="btn secondary">Back</button>
+          </div>
+        </div>
+
+        <p id="setup-error" class="msg msg--error hidden" role="alert"></p>
+      </section>
+
+      <section id="panel-unlocked" class="panel panel--code hidden">
+        <div class="totp-hero">
+          <div class="totp-ring-wrap" aria-hidden="true">
+            <svg class="totp-ring-svg" viewBox="0 0 44 44" width="52" height="52">
+              <circle
+                class="totp-ring-track"
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke-width="3"
+              />
+              <circle
+                id="totp-ring-progress"
+                class="totp-ring-progress"
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke-width="3"
+                stroke-linecap="round"
+                pathLength="100"
+                stroke-dasharray="100"
+                stroke-dashoffset="0"
+                transform="rotate(-90 22 22)"
+              />
+            </svg>
+          </div>
+          <div class="totp-main">
+            <div class="code-row code-row--with-copy">
+              <span id="totp-code" class="totp-code" aria-live="polite">------</span>
+              <button
+                type="button"
+                id="btn-copy-totp"
+                class="btn-icon"
+                title="Copy code"
+                aria-label="Copy code to clipboard"
+              >
+                <svg
+                  class="btn-icon-svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+            </div>
+            <p id="copy-feedback" class="copy-feedback hidden" role="status" aria-live="polite">
+              Copied
+            </p>
+            <div class="countdown">
+              <span class="countdown-label">Next code in</span>
+              <span id="countdown" class="countdown-value">30</span>s
+            </div>
+          </div>
+        </div>
+        <button id="btn-lock" type="button" class="btn secondary">Lock</button>
+      </section>
+
+      <footer class="footer">
+        <button id="btn-clear" type="button" class="btn danger-ghost">Clear all data</button>
+      </footer>
+    </main>
+    <script src="../qr/vendor/jsQR.js"></script>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

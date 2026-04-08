@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Slack TOTP (Local)",
+  "version": "1.0.0",
+  "description": "RFC 6238 TOTP for a single Slack workspace. All crypto is local; protected by your extension password.",
+  "permissions": ["storage", "clipboardWrite"],
+  "action": {
+    "default_title": "Slack TOTP",
+    "default_popup": "src/ui/popup.html"
+  },
+  "background": {
+    "service_worker": "src/background/background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; style-src 'self'"
+  }
+}
